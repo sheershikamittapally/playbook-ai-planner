@@ -18,6 +18,7 @@ from aws_cdk import (
     aws_cloudwatch as cloudwatch,
     aws_cloudwatch_actions as cw_actions,
     aws_logs as logs,
+    aws_cognito as cognito,
 )
 from constructs import Construct
 
@@ -154,3 +155,14 @@ class InfraStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
         )
         sync_alarm.add_alarm_action(cw_actions.SnsAction(alerts_topic))
+
+        user_pool = cognito.UserPool(
+            self, "UserPool",
+            self_sign_up_enabled=False,
+            sign_in_aliases=cognito.SignInAliases(email=True),
+            standard_attributes=cognito.StandardAttributes(email=cognito.StandardAttribute(required=True, mutable=True)),
+            account_recovery=cognito.AccountRecovery.NONE,
+            removal_policy=RemovalPolicy.RETAIN
+        )
+
+        user_pool.add_domain("UserPoolDomain", cognito_domain=cognito.CognitoDomainOptions(domain_prefix="playbook-planner-ssl281617"))
