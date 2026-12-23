@@ -1,6 +1,7 @@
 from aws_cdk import (
     # Duration,
     Stack,
+    CfnOutput,
     # aws_sqs as sqs,
     aws_dynamodb as dynamodb,
     RemovalPolicy,
@@ -19,6 +20,7 @@ from aws_cdk import (
     aws_cloudwatch_actions as cw_actions,
     aws_logs as logs,
     aws_cognito as cognito,
+    aws_secretsmanager as secretsmanager,
 )
 from constructs import Construct
 
@@ -166,3 +168,41 @@ class InfraStack(Stack):
         )
 
         user_pool.add_domain("UserPoolDomain", cognito_domain=cognito.CognitoDomainOptions(domain_prefix="playbook-planner-ssl281617"))
+
+        google_secret = secretsmanager.Secret.from_secret_name_v2(
+                    self, "google-oauth",
+                    secret_name="playbook/google-oauth"
+        )
+        google_client_secret = google_secret.secret_value_from_json("client_secret")
+
+        google_provider=cognito.UserPoolIdentityProviderGoogle(
+            self, "GoogleProvider",
+            user_pool=user_pool,
+            client_id="53926670349-q5hbo6qkskv26urh068javtb5kqvkf6j.apps.googleusercontent.com",
+            client_secret_value=google_client_secret,
+            scopes=["openid", "email", "profile"],
+            attribute_mapping=cognito.AttributeMapping(email=cognito.ProviderAttribute.GOOGLE_EMAIL)
+        )
+
+        web_client = user_pool.add_client(
+            "WebClient",
+            generate_secret=False,
+            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.GOOGLE],
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
+                callback_urls=["http://localhost:3000/"],
+                logout_urls=["http://localhost:3000/"],
+            ),
+        )
+        web_client.node.add_dependency(google_provider)
+
+        CfnOutput(
+            self, "UserPoolId",
+            value=user_pool.user_pool_id
+        )
+
+        CfnOutput(
+            self, "WebClientId",
+            value=web_client.user_pool_client_id
+        )
