@@ -206,3 +206,18 @@ class InfraStack(Stack):
             self, "WebClientId",
             value=web_client.user_pool_client_id
         )
+
+        allowed_email=self.node.try_get_context("allowed_email")
+        allowlist_logs = logs.LogGroup(self, "AllowlistLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY)
+        
+        allowlist_fn = _lambda.Function(
+                    self, "AllowlistFunction",
+                    runtime=_lambda.Runtime.PYTHON_3_12,
+                    handler="allowlist.lambda_handler",
+                    code=_lambda.Code.from_asset("lambdas/allowlist"),
+                    timeout=Duration.seconds(5),
+                    environment={"ALLOWED_EMAIL": allowed_email},
+                    log_group=allowlist_logs,
+                )
+
+        user_pool.add_trigger(cognito.UserPoolOperation.PRE_SIGN_UP, allowlist_fn)
