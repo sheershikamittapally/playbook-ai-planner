@@ -21,6 +21,7 @@ from aws_cdk import (
     aws_logs as logs,
     aws_cognito as cognito,
     aws_secretsmanager as secretsmanager,
+    aws_apigateway as apigw,
 )
 from constructs import Construct
 
@@ -221,3 +222,32 @@ class InfraStack(Stack):
                 )
 
         user_pool.add_trigger(cognito.UserPoolOperation.PRE_SIGN_UP, allowlist_fn)
+
+        api_logs = logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY)
+        
+        api_fn = _lambda.Function(
+                    self, "ApiFunction",
+                    runtime=_lambda.Runtime.PYTHON_3_12,
+                    handler="api.lambda_handler",
+                    code=_lambda.Code.from_asset("lambdas/api"),
+                    timeout=Duration.seconds(10),
+                    log_group=api_logs,
+                )
+
+        api = apigw.RestApi(
+            self, "PlaybookApi",
+            default_cors_preflight_options=apigw.CorsOptions(
+                allow_origins=["http://localhost:3000"],
+                allow_headers=["Authorization", "Content-Type"],
+                allow_methods=apigw.Cors.ALL_METHODS
+            ),
+            deploy_options=apigw.StageOptions(throttling_rate_limit=5, throttling_burst_limit=10)
+        )
+
+        authorizer = apigw.CognitoUserPoolsAuthorizer(
+            self, "ApiAuthorizer",
+            cognito_user_pools=[user_pool]
+        )
+
+        me = api.root.add_resource("me")
+        me.add_method("GET", apigw.LambdaIntegration(api_fn), authorizer=authorizer, authorization_type=apigw.AuthorizationType.COGNITO)
