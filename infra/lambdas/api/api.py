@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+from urllib.parse import unquote
 
 # ---------------------------------------------------------------------------
 # Module-level setup – runs once per Lambda container, not per request
@@ -286,36 +287,25 @@ def patch_task(user_id, task_id, body):
             if late_reason == "already submitted" and not submitted_at:
                 return response(400, {"message": "submitted_at is required when late_reason is 'already submitted'"})
 
-    # Build the update expression dynamically.
+    # Build the update: ADD minutes once, then one SET with every field.
     now = utc_now()
-    update_parts  = ["ADD minutes_done :mins SET updated_at = :now"]
-    expr_names    = {}
-    expr_values   = {":mins": minutes, ":now": now}
+    expr_names  = {}
+    expr_values = {":mins": minutes, ":now": now}
+    set_parts   = ["updated_at = :now"]
 
     if done:
-        update_parts.append("#st = :done_status, completed_at = :now")
+        set_parts.append("#st = :done_status")
+        set_parts.append("completed_at = :now")
         expr_names["#st"] = "status"
         expr_values[":done_status"] = "done"
         if late_reason:
-            update_parts.append("late_reason = :lr")
+            set_parts.append("late_reason = :lr")
             expr_values[":lr"] = late_reason
         if submitted_at:
-            update_parts.append("submitted_at = :sa")
+            set_parts.append("submitted_at = :sa")
             expr_values[":sa"] = submitted_at
 
-    # Combine: "ADD ... SET ..." syntax requires careful assembly.
-    # Split ADD and SET clauses so DynamoDB accepts the expression.
-    add_clause = ""
-    set_parts  = []
-    for part in update_parts:
-        if part.startswith("ADD "):
-            add_clause = part
-        else:
-            set_parts.append(part)
-
-    update_expr = add_clause
-    if set_parts:
-        update_expr += " SET " + ", ".join(set_parts)
+    update_expr = "ADD minutes_done :mins SET " + ", ".join(set_parts)
 
     try:
         kwargs = {
@@ -433,7 +423,7 @@ def lambda_handler(event, context):
         return post_tasks(user_id, body)
 
     if method == "PATCH" and resource == "/tasks/{task_id}":
-        task_id = path_params.get("task_id", "")
+        task_id = unquote(path_params.get("task_id", ""))
         if not task_id:
             return response(400, {"message": "task_id is required"})
         return patch_task(user_id, task_id, body)
