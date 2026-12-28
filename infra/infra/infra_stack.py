@@ -232,7 +232,18 @@ class InfraStack(Stack):
                     code=_lambda.Code.from_asset("lambdas/api"),
                     timeout=Duration.seconds(10),
                     log_group=api_logs,
+                    environment={
+                        "TASKS_TABLE": tasks_table.table_name,
+                        "PLANS_TABLE": plans_table.table_name,
+                        "PROFILE_TABLE": user_profile_table.table_name,
+                        "FEED_PARAM_NAME": feed_url_param.parameter_name
+                    }
                 )
+
+        tasks_table.grant(api_fn, "dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:BatchGetItem")
+        plans_table.grant(api_fn, "dynamodb:GetItem", "dynamodb:Query")
+        user_profile_table.grant(api_fn, "dynamodb:GetItem", "dynamodb:UpdateItem")
+        feed_url_param.grant_write(api_fn)
 
         api = apigw.RestApi(
             self, "PlaybookApi",
@@ -249,5 +260,20 @@ class InfraStack(Stack):
             cognito_user_pools=[user_pool]
         )
 
+        integration = apigw.LambdaIntegration(api_fn)
+        auth = {"authorizer": authorizer, "authorization_type": apigw.AuthorizationType.COGNITO}
+
         me = api.root.add_resource("me")
-        me.add_method("GET", apigw.LambdaIntegration(api_fn), authorizer=authorizer, authorization_type=apigw.AuthorizationType.COGNITO)
+        me.add_method("GET", integration, **auth)
+
+        plan = api.root.add_resource("plan")
+        plan.add_resource("today").add_method("GET", integration, **auth)
+        plan.add_resource("week").add_method("GET", integration, **auth)
+
+        tasks_resource = api.root.add_resource("tasks")
+        tasks_resource.add_method("POST", integration, **auth)
+        tasks_resource.add_resource("overdue").add_method("GET", integration, **auth)
+        tasks_resource.add_resource("{task_id}").add_method("PATCH", integration, **auth)
+
+        setup = api.root.add_resource("setup")
+        setup.add_method("POST", integration, **auth)
