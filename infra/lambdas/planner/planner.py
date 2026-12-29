@@ -12,7 +12,7 @@ import hashlib
 tasks_table = boto3.resource("dynamodb", region_name="us-east-1").Table(os.environ["TABLE_NAME"])
 plans_table = boto3.resource("dynamodb", region_name="us-east-1").Table(os.environ["PLANS_TABLE"])
 bedrock = boto3.client("bedrock-runtime", region_name="us-east-1")
-USER_ID = "dev_user"
+USER_ID = os.environ["USER_ID"]
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 
 def build_schedule(open_tasks, judgements, today):

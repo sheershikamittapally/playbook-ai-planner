@@ -12,7 +12,7 @@ import urllib.request
 table = boto3.resource("dynamodb", region_name="us-east-1").Table(os.environ["TABLE_NAME"])
 ssm = boto3.client("ssm", region_name="us-east-1")
 cutoff = date(2026, 8, 1)
-USER_ID = "dev_user"
+USER_ID = os.environ["USER_ID"]
 
 def lambda_handler(event, context):
     response = ssm.get_parameter(Name="/playbook/schoology-feed-url", WithDecryption=True)
@@ -45,6 +45,7 @@ def lambda_handler(event, context):
             if existing is None:
                 task["status"] = "open"
                 task["created_at"] = datetime.now(ZoneInfo("UTC")).isoformat()
+                task["category"] = "school"
                 table.put_item(Item=task)
                 new_count += 1
             elif existing["feed_hash"] != feed_hash:
@@ -57,6 +58,13 @@ def lambda_handler(event, context):
                 changed_count += 1
             else:
                 unchanged_count += 1
+            
+            if existing is not None and "category" not in existing:
+                table.update_item(
+                    Key={"user_id": USER_ID, "task_id": task["task_id"]},
+                    UpdateExpression="SET category = :c",
+                    ExpressionAttributeValues={":c": "school"},
+                )
 
     print("new:", new_count, "changed:", changed_count, "unchanged:", unchanged_count)
     return {"new": new_count, "changed": changed_count, "unchanged": unchanged_count}

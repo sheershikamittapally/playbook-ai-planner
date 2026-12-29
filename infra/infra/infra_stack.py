@@ -55,6 +55,8 @@ class InfraStack(Stack):
             compatible_runtimes=[_lambda.Runtime.PYTHON_3_12]
         )
 
+        student_user_id = self.node.try_get_context("student_user_id")
+
         sync_logs = logs.LogGroup(self, "SyncLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY)
         planner_logs = logs.LogGroup(self, "PlannerLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY)
         
@@ -65,7 +67,7 @@ class InfraStack(Stack):
             code=_lambda.Code.from_asset("lambdas/calendar_sync"),
             layers=[icalendar_layer],
             timeout=Duration.seconds(60),
-            environment={"TABLE_NAME": tasks_table.table_name},
+            environment={"TABLE_NAME": tasks_table.table_name, "USER_ID": student_user_id},
             log_group=sync_logs,
         )
 
@@ -75,7 +77,7 @@ class InfraStack(Stack):
             handler="planner.lambda_handler",
             code=_lambda.Code.from_asset("lambdas/planner"),
             timeout=Duration.seconds(60),
-            environment={"TABLE_NAME": tasks_table.table_name, "PLANS_TABLE": plans_table.table_name},
+            environment={"TABLE_NAME": tasks_table.table_name, "PLANS_TABLE": plans_table.table_name, "USER_ID": student_user_id},
             layers=[icalendar_layer],
             log_group=planner_logs,
         )
