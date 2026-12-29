@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Playbook</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div id="screen-loading" class="full-screen-center">
+    <p class="loading-text">Loading…</p>
+  </div>
+
+  <div id="screen-signin" class="full-screen-center" hidden>
+    <div class="signin-card">
+      <h1 class="app-title">Playbook</h1>
+      <p class="app-tagline">Your personal study planner</p>
+      <button id="btn-signin" class="btn btn-google">Sign in with Google</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+
+    <section id="screen-setup" class="screen" hidden>
+      <header class="screen-header">
+        <h2>Welcome to Playbook</h2>
+      </header>
+      <div class="screen-body">
+        <div class="privacy-notice">
+          <h3>Privacy notice</h3>
+          <p>Playbook stores your tasks, plans, and email address so it can build your schedule and send you reminders.</p>
+          <p>Your sister maintains this app and can access your data only when she needs to fix something, not for any other purpose.</p>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-privacy" />
+          <span>I understand and accept</span>
+        </label>
+        <div class="form-group">
+          <label for="inp-schoology">Schoology calendar link</label>
+          <input
+            type="url"
+            id="inp-schoology"
+            placeholder="https://app.schoology.com/ical/…"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+          />
+          <p class="field-hint">Paste the link from Schoology → Calendar → Subscribe. It must start with https://.</p>
+        </div>
+        <p id="setup-error" class="error-msg" hidden></p>
+        <button id="btn-setup-submit" class="btn btn-primary btn-full">Save and continue</button>
+      </div>
+    </section>
+
+    <section id="screen-today" class="screen" hidden>
+      <header class="screen-header">
+        <h2 id="today-heading">Today</h2>
+        <button id="btn-signout" class="btn-link">Sign out</button>
+      </header>
+      <div id="today-content" class="screen-body">
+        <!-- Filled by renderToday() -->
+      </div>
+    </section>
+
+    <section id="screen-week" class="screen" hidden>
+      <header class="screen-header">
+        <h2>This week</h2>
+        <button id="btn-signout-week" class="btn-link">Sign out</button>
+      </header>
+      <div id="week-content" class="screen-body">
+        <!-- Filled by renderWeek() -->
+      </div>
+    </section>
+
+    <section id="screen-add" class="screen" hidden>
+      <header class="screen-header">
+        <h2>Add item</h2>
+      </header>
+      <div class="screen-body">
+        <div class="form-group">
+          <label for="add-title">Title</label>
+          <input type="text" id="add-title" placeholder="e.g. Bio lab report" />
+        </div>
+        <div class="form-group">
+          <label for="add-date">Due date</label>
+          <input type="date" id="add-date" />
+        </div>
+        <div class="form-group">
+          <label for="add-time">Due time <span class="optional">(optional)</span></label>
+          <input type="time" id="add-time" />
+        </div>
+        <div class="form-group">
+          <label for="add-minutes">Estimated minutes</label>
+          <input type="number" id="add-minutes" min="1" step="1" placeholder="e.g. 45" />
+        </div>
+        <div class="form-group">
+          <label for="add-category">Category</label>
+          <select id="add-category">
+            <option value="">Choose…</option>
+            <option value="school">School</option>
+            <option value="extracurricular">Extracurricular</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="add-hard-deadline" />
+          <span>Hard deadline (must be done by this date)</span>
+        </label>
+        <p id="add-warnings" class="warning-msg" hidden></p>
+        <p id="add-error" class="error-msg" hidden></p>
+        <button id="btn-add-submit" class="btn btn-primary btn-full">Save item</button>
+      </div>
+    </section>
+
+    <section id="screen-overdue" class="screen" hidden>
+      <header class="screen-header">
+        <h2>Older overdue</h2>
+        <button id="btn-signout-overdue" class="btn-link">Sign out</button>
+      </header>
+      <div id="overdue-content" class="screen-body">
+        <!-- Filled by renderOverdue() -->
+      </div>
+    </section>
+
+    <div id="modal-overlay" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h3 id="modal-title">Why was this late?</h3>
+        <div class="form-group">
+          <label for="late-reason-select">Reason</label>
+          <select id="late-reason-select">
+            <option value="">Choose a reason…</option>
+            <option value="already done, forgot to check off">Already done, forgot to check off</option>
+            <option value="overwhelmed">Overwhelmed</option>
+            <option value="had to prioritize something else">Had to prioritize something else</option>
+            <option value="didn't want to">Didn't want to</option>
+            <option value="skipped it">Skipped it</option>
+            <option value="cancelled assignment">Cancelled assignment</option>
+            <option value="already submitted">Already submitted</option>
+            <option value="rather not say">Rather not say</option>
+          </select>
+        </div>
+        <div id="submitted-date-group" class="form-group" hidden>
+          <label for="submitted-date-input">Date you submitted it</label>
+          <input type="date" id="submitted-date-input" />
+        </div>
+        <p id="modal-error" class="error-msg" hidden></p>
+        <div class="modal-actions">
+          <button id="btn-modal-cancel" class="btn btn-secondary">Cancel</button>
+          <button id="btn-modal-confirm" class="btn btn-primary">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <nav id="bottom-nav" class="bottom-nav">
+      <button class="nav-btn" data-screen="today">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">Today</span>
+      </button>
+      <button class="nav-btn" data-screen="week">
+        <span class="nav-icon">🗓</span>
+        <span class="nav-label">Week</span>
+      </button>
+      <button class="nav-btn nav-btn-add" data-screen="add">
+        <span class="nav-icon">＋</span>
+        <span class="nav-label">Add</span>
+      </button>
+      <button class="nav-btn" data-screen="overdue">
+        <span class="nav-icon">⚠️</span>
+        <span class="nav-label">Overdue</span>
+      </button>
+    </nav>
+
+  </div><!-- /#app -->
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

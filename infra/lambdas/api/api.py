@@ -10,9 +10,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from urllib.parse import unquote
 
-# ---------------------------------------------------------------------------
-# Module-level setup – runs once per Lambda container, not per request
-# ---------------------------------------------------------------------------
+# Module-level setup – runs once per Lambda container, not per request.
 
 TASKS_TABLE     = os.environ["TASKS_TABLE"]
 PLANS_TABLE     = os.environ["PLANS_TABLE"]
@@ -40,10 +38,7 @@ VALID_LATE_REASONS = {
     "rather not say",
 }
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# Helpers.
 
 # Convert Decimal values DynamoDB returns into plain ints or floats for JSON.
 class _DecimalEncoder(json.JSONEncoder):
@@ -71,10 +66,7 @@ def today():
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
-
-# ---------------------------------------------------------------------------
-# Route: GET /me
-# ---------------------------------------------------------------------------
+# Route: GET /me.
 
 # Return the user's profile, defaulting gracefully when no item exists yet.
 def get_me(user_id):
@@ -85,10 +77,7 @@ def get_me(user_id):
         "schoology_connected": item.get("schoology_connected", False),
     })
 
-
-# ---------------------------------------------------------------------------
-# Shared plan helper
-# ---------------------------------------------------------------------------
+# Shared plan helper.
 
 # Fetch each block's task and attach title, subject, category, due_date,
 # due_time, and status to it. Blocks whose task can't be found are dropped.
@@ -115,19 +104,18 @@ def _join_blocks(user_id, blocks):
             continue
         joined.append({
             **block,
-            "title":    task.get("title"),
-            "subject":  task.get("subject"),
-            "category": task.get("category"),
-            "due_date": task.get("due_date"),
-            "due_time": task.get("due_time"),
-            "status":   task.get("status"),
+            "title":        task.get("title"),
+            "subject":      task.get("subject"),
+            "category":     task.get("category"),
+            "due_date":     task.get("due_date"),
+            "due_time":     task.get("due_time"),
+            "status":       task.get("status"),
+            "est_minutes":  task.get("est_minutes"),
+            "minutes_done": task.get("minutes_done", 0),
         })
     return joined
 
-
-# ---------------------------------------------------------------------------
-# Route: GET /plan/today
-# ---------------------------------------------------------------------------
+# Route: GET /plan/today.
 
 # Return today's plan blocks joined with task details, or an empty list.
 def get_plan_today(user_id):
@@ -140,10 +128,7 @@ def get_plan_today(user_id):
     blocks = _join_blocks(user_id, item.get("blocks", []))
     return response(200, {"date": td, "blocks": blocks})
 
-
-# ---------------------------------------------------------------------------
-# Route: GET /plan/week
-# ---------------------------------------------------------------------------
+# Route: GET /plan/week.
 
 # Return the next 7 days of plan blocks, each joined with task details.
 def get_plan_week(user_id):
@@ -167,14 +152,11 @@ def get_plan_week(user_id):
 
     return response(200, {"days": days})
 
-
-# ---------------------------------------------------------------------------
-# Route: POST /tasks
-# ---------------------------------------------------------------------------
+# Route: POST /tasks.
 
 # Validate fields, check for time conflicts, and save a new manual task.
 def post_tasks(user_id, body):
-    # --- Validation ---
+    # Validation
     title        = body.get("title", "").strip()
     due_date     = body.get("due_date", "")
     est_minutes  = body.get("est_minutes")
@@ -202,7 +184,7 @@ def post_tasks(user_id, body):
         except ValueError:
             return response(400, {"message": "due_time must be HH:MM"})
 
-    # --- Conflict check ---
+    # Conflict check
     warnings = []
     if due_time:
         new_start_mins = int(due_time[:2]) * 60 + int(due_time[3:])
@@ -228,7 +210,7 @@ def post_tasks(user_id, body):
                     f"Time window overlaps with '{t['title']}' ({t_time})"
                 )
 
-    # --- Save ---
+    # Save
     task_id = "man#" + str(uuid.uuid4())
     now     = utc_now()
     item    = {
@@ -251,10 +233,7 @@ def post_tasks(user_id, body):
     tasks_table.put_item(Item=item)
     return response(201, {"task_id": task_id, "warnings": warnings})
 
-
-# ---------------------------------------------------------------------------
-# Route: PATCH /tasks/{task_id}
-# ---------------------------------------------------------------------------
+# Route: PATCH /tasks/{task_id}.
 
 # Apply progress or completion to a task; validate late reasons when needed.
 def patch_task(user_id, task_id, body):
@@ -325,10 +304,7 @@ def patch_task(user_id, task_id, body):
 
     return response(200, {"ok": True})
 
-
-# ---------------------------------------------------------------------------
-# Route: GET /tasks/overdue
-# ---------------------------------------------------------------------------
+# Route: GET /tasks/overdue.
 
 # Return open tasks whose due_date is more than 7 days before today.
 def get_tasks_overdue(user_id):
@@ -346,10 +322,7 @@ def get_tasks_overdue(user_id):
     tasks = sorted(result.get("Items", []), key=lambda t: t.get("due_date", ""))
     return response(200, {"tasks": tasks})
 
-
-# ---------------------------------------------------------------------------
-# Route: POST /setup
-# ---------------------------------------------------------------------------
+# Route: POST /setup.
 
 # Accept the privacy notice and Schoology link; save the link to SSM only.
 def post_setup(user_id, claims, body):
@@ -389,10 +362,7 @@ def post_setup(user_id, claims, body):
 
     return response(200, {"ok": True})
 
-
-# ---------------------------------------------------------------------------
-# Handler
-# ---------------------------------------------------------------------------
+# Handler.
 
 # Entry point: extract user_id, dispatch to the right route function.
 def lambda_handler(event, context):

@@ -255,6 +255,9 @@ class InfraStack(Stack):
             deploy_options=apigw.StageOptions(throttling_rate_limit=5, throttling_burst_limit=10)
         )
 
+        api.add_gateway_response("Default4xx", type=apigw.ResponseType.DEFAULT_4_XX, response_headers={"Access-Control-Allow-Origin": "'http://localhost:3000'"})
+        api.add_gateway_response("Default5xx", type=apigw.ResponseType.DEFAULT_5_XX, response_headers={"Access-Control-Allow-Origin": "'http://localhost:3000'"})
+
         authorizer = apigw.CognitoUserPoolsAuthorizer(
             self, "ApiAuthorizer",
             cognito_user_pools=[user_pool]
