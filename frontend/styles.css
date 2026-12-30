@@ -1,70 +1,44 @@
-/* Playbook styles: mobile-first, no external resources. */
+/* Playbook — Night Match dark theme */
 
-/* Reset & base */
+/* ── Reset ─────────────────────────────────────────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+/* ── Design tokens ──────────────────────────────────────────────────── */
 :root {
-  /* Category colors */
-  --color-school:          #2563eb;   /* blue */
-  --color-school-bg:       #eff6ff;
-  --color-school-border:   #bfdbfe;
+  --bg:          #0D1726;
+  --surface:     #152338;
+  --border:      #24364F;
+  --text:        #EAF1F8;
+  --text-sec:    #A7B6C7;
+  --text-label:  #8FA3B8;
+  --lime:        #C6F432;
+  --lime-dark:   #A8D020;
+  --danger:      #F46A6A;
+  --warning:     #F4A83A;
 
-  --color-extracurricular: #0d9488;   /* teal — distinct from header green */
-  --color-extra-bg:        #f0fdfa;
-  --color-extra-border:    #99f6e4;
-
-  --color-personal:        #7c3aed;   /* purple */
-  --color-personal-bg:     #f5f3ff;
-  --color-personal-border: #ddd6fe;
-
-  /* Urgency overlays */
-  --color-overdue-bg:      #fff1f2;
-  --color-overdue-border:  #fecdd3;
-  --color-overdue-label:   #be123c;
-
-  --color-due-today-bg:    #fffbeb;
-  --color-due-today-border:#fde68a;
-  --color-due-today-label: #b45309;
-
-  --color-due-tomorrow-bg: #fefce8;
-  --color-due-tomorrow-border: #fef08a;
-  --color-due-tomorrow-label:  #854d0e;
-
-  /* UI chrome */
-  --color-bg:        #f8fafc;
-  --color-surface:   #ffffff;
-  --color-text:      #0f172a;
-  --color-muted:     #64748b;
-  --color-border:    #e2e8f0;
-  --color-primary:        #1a6b2f;   /* grass green */
-  --color-primary-dark:   #145524;
-  --color-primary-text:   #ffffff;
-  --color-danger:    #dc2626;
-  --color-warning:   #d97706;
-
-  /* Spacing & sizing */
-  --radius:          12px;
-  --radius-sm:       8px;
-  --nav-height:      68px;
-  --header-height:   56px;
-  --tap-min:         48px;   /* minimum tap target */
+  --radius:      20px;
+  --radius-sm:   12px;
+  --nav-height:  68px;
+  --header-height: 64px;
+  --tap-min:     44px;
 }
 
+/* ── Base ───────────────────────────────────────────────────────────── */
 html, body {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.5;
-  color: var(--color-text);
-  background: var(--color-bg);
+  color: var(--text);
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Full-screen centered (loading / sign-in) */
+/* ── Full-screen centered (loading / sign-in) ───────────────────────── */
 .full-screen-center {
   display: flex;
   align-items: center;
@@ -74,11 +48,11 @@ html, body {
 }
 
 .loading-text {
-  color: var(--color-muted);
+  color: var(--text-label);
   font-size: 1rem;
 }
 
-/* Sign-in card */
+/* ── Sign-in card ───────────────────────────────────────────────────── */
 .signin-card {
   display: flex;
   flex-direction: column;
@@ -90,25 +64,27 @@ html, body {
 }
 
 .app-title {
-  font-size: 2rem;
+  font-family: "Barlow Condensed", sans-serif;
   font-weight: 700;
-  letter-spacing: -0.5px;
-  color: var(--color-text);
+  font-size: 2.4rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lime);
 }
 
 .app-tagline {
-  color: var(--color-muted);
+  color: var(--text-sec);
   margin-bottom: 8px;
 }
 
-/* App shell */
+/* ── App shell ──────────────────────────────────────────────────────── */
 #app {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
-/* Screens */
+/* ── Screens ────────────────────────────────────────────────────────── */
 .screen {
   display: flex;
   flex-direction: column;
@@ -116,43 +92,49 @@ html, body {
   min-height: 0;
 }
 
+/* ── Screen header ──────────────────────────────────────────────────── */
 .screen-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--header-height);
-  padding: 0 20px;
-  /* Grass green base with two alternating mow-stripe shades, 24 px wide each */
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255,255,255,0.00) 0px,
-      rgba(255,255,255,0.00) 24px,
-      rgba(255,255,255,0.06) 24px,
-      rgba(255,255,255,0.06) 48px
-    ),
-    var(--color-primary);
-  /* Chalk-line bottom border */
-  border-bottom: 2px solid rgba(255,255,255,0.25);
+  min-height: var(--header-height);
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 10;
 }
 
-.screen-header h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--color-primary-text);
+.screen-header-label {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lime);
+  margin-bottom: 1px;
 }
 
+.screen-title {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+/* ── Screen body ────────────────────────────────────────────────────── */
 .screen-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 16px calc(var(--nav-height) + 16px);
+  padding: 16px 16px calc(var(--nav-height) + 20px);
   -webkit-overflow-scrolling: touch;
 }
 
-/* Buttons */
+/* ── Buttons ────────────────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -162,38 +144,38 @@ html, body {
   padding: 0 20px;
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-family: "Inter", sans-serif;
+  font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, opacity 0.15s;
   -webkit-tap-highlight-color: transparent;
 }
 
-.btn-primary {
-  background: var(--color-primary);
-  color: #fff;
+.btn-lime {
+  background: var(--lime);
+  color: #0D1726;
 }
-.btn-primary:active {
-  background: var(--color-primary-dark);
+.btn-lime:active {
+  background: var(--lime-dark);
 }
 
 .btn-secondary {
-  background: var(--color-border);
-  color: var(--color-text);
+  background: var(--border);
+  color: var(--text-sec);
 }
 .btn-secondary:active {
-  background: #cbd5e1;
+  background: #2f4a66;
 }
 
 .btn-google {
-  background: #fff;
-  color: #374151;
-  border: 1.5px solid var(--color-border);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
   width: 100%;
-  font-size: 1rem;
 }
 .btn-google:active {
-  background: #f1f5f9;
+  background: #1c2f46;
 }
 
 .btn-full {
@@ -204,18 +186,20 @@ html, body {
 .btn-link {
   background: none;
   border: none;
-  color: rgba(255,255,255,0.85);
+  color: var(--text-label);
+  font-family: "Inter", sans-serif;
   font-size: 0.875rem;
   cursor: pointer;
   min-height: var(--tap-min);
   padding: 0 4px;
   -webkit-tap-highlight-color: transparent;
+  flex-shrink: 0;
 }
 .btn-link:active {
-  color: #ffffff;
+  color: var(--text);
 }
 
-/* Forms */
+/* ── Forms ──────────────────────────────────────────────────────────── */
 .form-group {
   display: flex;
   flex-direction: column;
@@ -224,9 +208,11 @@ html, body {
 }
 
 .form-group label {
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 500;
-  color: var(--color-text);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-label);
 }
 
 .form-group input,
@@ -235,33 +221,37 @@ html, body {
   width: 100%;
   min-height: var(--tap-min);
   padding: 10px 14px;
-  border: 1.5px solid var(--color-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  font-family: "Inter", sans-serif;
   font-size: 1rem;
-  color: var(--color-text);
-  background: var(--color-surface);
+  color: var(--text);
+  background: var(--bg);
   appearance: none;
   -webkit-appearance: none;
+  color-scheme: dark;
 }
 
 .form-group input:focus,
 .form-group select:focus {
   outline: none;
-  border-color: var(--color-primary);
+  border-color: var(--lime);
 }
 
 .field-hint {
   font-size: 0.8rem;
-  color: var(--color-muted);
+  color: var(--text-label);
   line-height: 1.4;
 }
 
 .optional {
   font-weight: 400;
-  color: var(--color-muted);
+  color: var(--text-label);
+  text-transform: none;
+  letter-spacing: 0;
 }
 
-/* Checkbox row */
+/* ── Checkbox row ───────────────────────────────────────────────────── */
 .checkbox-row {
   display: flex;
   align-items: flex-start;
@@ -275,34 +265,37 @@ html, body {
   width: 22px;
   height: 22px;
   margin-top: 2px;
-  accent-color: var(--color-primary);
+  accent-color: var(--lime);
   cursor: pointer;
 }
 
 .checkbox-row span {
   font-size: 0.95rem;
+  color: var(--text-sec);
   line-height: 1.4;
 }
 
-/* Privacy notice box */
+/* ── Privacy notice ─────────────────────────────────────────────────── */
 .privacy-notice {
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  background: rgba(198, 244, 50, 0.06);
+  border: 1px solid rgba(198, 244, 50, 0.2);
   border-radius: var(--radius-sm);
   padding: 14px 16px;
   margin-bottom: 20px;
 }
 
 .privacy-notice h3 {
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   margin-bottom: 8px;
-  color: #0369a1;
+  color: var(--lime);
 }
 
 .privacy-notice p {
   font-size: 0.875rem;
-  color: #0c4a6e;
+  color: var(--text-sec);
   line-height: 1.5;
 }
 
@@ -310,34 +303,108 @@ html, body {
   margin-top: 6px;
 }
 
-/* Error and warning messages */
+/* ── Error / warning messages ───────────────────────────────────────── */
 .error-msg {
-  color: var(--color-danger);
+  color: var(--danger);
   font-size: 0.875rem;
   padding: 10px 14px;
-  background: #fef2f2;
+  background: rgba(244, 106, 106, 0.1);
+  border: 1px solid rgba(244, 106, 106, 0.3);
   border-radius: var(--radius-sm);
   margin-bottom: 8px;
 }
 
 .warning-msg {
-  color: var(--color-warning);
+  color: var(--warning);
   font-size: 0.875rem;
   padding: 10px 14px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: rgba(244, 168, 58, 0.1);
+  border: 1px solid rgba(244, 168, 58, 0.3);
   border-radius: var(--radius-sm);
   margin-bottom: 8px;
   white-space: pre-line;
 }
 
-/* Task / block cards */
-.block-card {
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border);
+/* ── Hero card (Today screen) ───────────────────────────────────────── */
+.hero-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* The buddy SVG in the hero is tappable */
+.hero-buddy {
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s;
+}
+.hero-buddy:active {
+  opacity: 0.75;
+}
+
+.hero-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Speech bubble */
+.speech-bubble {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  color: var(--text-sec);
+  line-height: 1.4;
+  position: relative;
+}
+
+/* Progress bar */
+.progress-label {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin-bottom: 4px;
+}
+
+.progress-track {
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--lime);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* ── Task block cards ───────────────────────────────────────────────── */
+.block-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 14px 14px 16px;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   position: relative;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -348,137 +415,168 @@ html, body {
   opacity: 0.75;
 }
 
-/* Category accent stripe on the left */
+/* Slim left accent stripe */
 .block-card::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  border-radius: var(--radius) 0 0 var(--radius);
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--border);
 }
 
-/* Category colors */
-.block-card.cat-school {
-  border-color: var(--color-school-border);
-  background: var(--color-school-bg);
-}
-.block-card.cat-school::before { background: var(--color-school); }
+/* Category stripe colours */
+.block-card.cat-school::before        { background: #3B82F6; }
+.block-card.cat-extracurricular::before { background: #22A69A; }
+.block-card.cat-personal::before      { background: #9B72CF; }
 
-.block-card.cat-extracurricular {
-  border-color: var(--color-extra-border);
-  background: var(--color-extra-bg);
-}
-.block-card.cat-extracurricular::before { background: var(--color-extracurricular); }
-
-.block-card.cat-personal {
-  border-color: var(--color-personal-border);
-  background: var(--color-personal-bg);
-}
-.block-card.cat-personal::before { background: var(--color-personal); }
-
-/* Urgency overrides (applied on top of category) */
-.block-card.urgency-overdue {
-  background: var(--color-overdue-bg);
-  border-color: var(--color-overdue-border);
-}
-.block-card.urgency-overdue::before { background: var(--color-overdue-label); }
-
-.block-card.urgency-today {
-  background: var(--color-due-today-bg);
-  border-color: var(--color-due-today-border);
-}
-.block-card.urgency-today::before { background: var(--color-due-today-label); }
-
-.block-card.urgency-tomorrow {
-  background: var(--color-due-tomorrow-bg);
-  border-color: var(--color-due-tomorrow-border);
-}
-.block-card.urgency-tomorrow::before { background: var(--color-due-tomorrow-label); }
+/* Urgency stripe overrides */
+.block-card.urgency-overdue::before   { background: var(--danger); }
+.block-card.urgency-today::before     { background: var(--lime); }
+.block-card.urgency-tomorrow::before  { background: var(--warning); }
 
 /* Done state */
 .block-card.done {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 
-/* Card content layout */
-.card-title {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 4px;
-  padding-left: 10px;
-}
-
-.card-meta {
+/* Minutes column */
+.card-mins {
+  flex-shrink: 0;
+  width: 44px;
+  text-align: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-left: 10px;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
 }
 
-.card-chip {
-  font-size: 0.75rem;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0,0,0,0.07);
-  color: var(--color-muted);
+.card-mins-number {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1.75rem;
+  color: var(--lime);
+  line-height: 1;
 }
 
-.card-chip.chip-overdue   { background: #fecdd3; color: var(--color-overdue-label); }
-.card-chip.chip-today     { background: #fde68a; color: var(--color-due-today-label); }
-.card-chip.chip-tomorrow  { background: #fef08a; color: var(--color-due-tomorrow-label); }
+.card-mins-label {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin-top: 1px;
+}
+
+/* Card body */
+.card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 3px;
+  /* Prevent overflow on long titles */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .card-note {
-  font-size: 0.875rem;
-  color: var(--color-muted);
-  margin-top: 6px;
-  padding-left: 10px;
-  line-height: 1.4;
+  font-size: 0.8rem;
+  color: var(--text-sec);
+  margin-bottom: 3px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Check-off indicator */
-.card-done-badge {
-  display: inline-block;
+.card-due {
+  font-size: 0.75rem;
+  color: var(--text-label);
+}
+
+.card-due.due-overdue  { color: var(--danger); }
+.card-due.due-today    { color: var(--lime); }
+.card-due.due-tomorrow { color: var(--warning); }
+
+.card-done-text {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #16a34a;
-  padding-left: 10px;
-  margin-top: 4px;
+  color: var(--lime);
+  margin-top: 2px;
 }
 
-/* Day section (Week screen) */
+/* Check circle */
+.card-check {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  font-size: 0.85rem;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.block-card:not(.done):active .card-check {
+  border-color: var(--lime);
+}
+
+.card-check.checked {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #0D1726;
+}
+
+/* ── Day section (Week screen) ──────────────────────────────────────── */
 .day-section {
   margin-bottom: 24px;
 }
 
 .day-heading {
-  font-size: 0.8rem;
+  font-family: "Barlow Condensed", sans-serif;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-muted);
+  color: var(--text-label);
   margin-bottom: 10px;
   padding: 0 2px;
 }
 
-/* Empty states */
+/* ── Empty states ───────────────────────────────────────────────────── */
 .empty-state {
   text-align: center;
   padding: 48px 24px;
-  color: var(--color-muted);
+  color: var(--text-sec);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .empty-state p {
   font-size: 0.95rem;
+  color: var(--text-sec);
 }
 
-/* Overdue list (simple) */
+/* ── Overdue items (Extra Time screen) ──────────────────────────────── */
 .overdue-item {
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-overdue-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px;
   margin-bottom: 10px;
@@ -487,24 +585,24 @@ html, body {
 .overdue-item-title {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--text);
   margin-bottom: 4px;
 }
 
 .overdue-item-meta {
   font-size: 0.8rem;
-  color: var(--color-overdue-label);
+  color: var(--danger);
 }
 
-/* Bottom navigation */
+/* ── Bottom navigation ──────────────────────────────────────────────── */
 .bottom-nav {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   height: var(--nav-height);
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
   display: flex;
   align-items: stretch;
   z-index: 20;
@@ -521,59 +619,17 @@ html, body {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--color-muted);
+  color: var(--text-label);
   -webkit-tap-highlight-color: transparent;
   transition: color 0.15s;
 }
 
 .nav-btn.active {
-  color: var(--color-primary);
-}
-
-/* ── Mascot SVG ──────────────────────────────────────────────────────── */
-.mascot {
-  width: 96px;
-  height: 96px;
-  display: block;
-  margin: 0 auto 4px;
-}
-
-.empty-state .mascot {
-  width: 72px;
-  height: 72px;
-  margin-bottom: 12px;
-  opacity: 0.75;
-}
-
-/* ── Goal toast ──────────────────────────────────────────────────────── */
-@keyframes pb-toast {
-  0%   { opacity: 0; transform: translateY(8px) scale(0.92); }
-  18%  { opacity: 1; transform: translateY(0)   scale(1);    }
-  72%  { opacity: 1; transform: translateY(0)   scale(1);    }
-  100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
-}
-
-.pb-toast {
-  position: fixed;
-  /* Sits just above the bottom nav */
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--color-primary);
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  padding: 10px 24px;
-  border-radius: 999px;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 200;
-  animation: pb-toast 1.1s ease forwards;
+  color: var(--lime);
 }
 
 .nav-btn:active {
-  background: var(--color-bg);
+  background: rgba(255,255,255,0.03);
 }
 
 .nav-icon {
@@ -582,29 +638,31 @@ html, body {
 }
 
 .nav-label {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
   font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .nav-btn-add .nav-icon {
   font-size: 1.6rem;
-  color: var(--color-primary);
+  color: var(--lime);
 }
 
-/* Modal */
+/* ── Modal ──────────────────────────────────────────────────────────── */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: flex-end;
   z-index: 100;
-  padding: 0;
 }
 
 .modal {
-  background: var(--color-surface);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius) var(--radius) 0 0;
   padding: 24px 20px;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
@@ -614,8 +672,12 @@ html, body {
 }
 
 .modal h3 {
-  font-size: 1.1rem;
+  font-family: "Barlow Condensed", sans-serif;
   font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text);
   margin-bottom: 16px;
 }
 
@@ -629,5 +691,121 @@ html, body {
   flex: 1;
 }
 
-/* Utility */
+/* ── Toast ──────────────────────────────────────────────────────────── */
+@keyframes pb-toast {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.92); }
+  18%  { opacity: 1; transform: translateX(-50%) translateY(0)   scale(1);    }
+  72%  { opacity: 1; transform: translateX(-50%) translateY(0)   scale(1);    }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.95); }
+}
+
+.pb-toast {
+  position: fixed;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--lime);
+  color: #0D1726;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.06em;
+  padding: 10px 24px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 200;
+  animation: pb-toast 1.4s ease forwards;
+}
+
+/* ── Buddy picker ───────────────────────────────────────────────────── */
+.picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.buddy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.buddy-cell {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s;
+  min-height: var(--tap-min);
+}
+
+.buddy-cell:active {
+  border-color: var(--lime);
+}
+
+.buddy-cell.selected {
+  border-color: var(--lime);
+}
+
+.buddy-cell-name {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.buddy-cell-role {
+  font-size: 0.75rem;
+  color: var(--text-label);
+}
+
+/* Buddy preview (selected teammate's moods) */
+.buddy-preview {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.buddy-preview-line {
+  font-size: 0.9rem;
+  color: var(--text-sec);
+  font-style: italic;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.buddy-moods {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.buddy-mood-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.buddy-mood-label {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-label);
+}
+
+/* ── Utility ────────────────────────────────────────────────────────── */
 [hidden] { display: none !important; }

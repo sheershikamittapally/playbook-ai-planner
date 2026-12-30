@@ -2,10 +2,8 @@
 
 "use strict";
 
-/**
- * Generate a cryptographically random code_verifier (43–128 chars, URL-safe).
- * We use 96 random bytes → 128 base64url chars, well within the RFC limit.
- */
+// ── PKCE helpers ─────────────────────────────────────────────────────────────
+
 function generateCodeVerifier() {
   const bytes = crypto.getRandomValues(new Uint8Array(96));
   return base64urlEncode(bytes);
@@ -29,18 +27,19 @@ function base64urlEncode(buffer) {
     .replace(/=+$/, "");
 }
 
-/** Derive code_challenge from code_verifier (S256 method). */
 async function computeCodeChallenge(verifier) {
   const digest = await sha256(verifier);
   return base64urlEncode(digest);
 }
 
+// ── Token storage ─────────────────────────────────────────────────────────────
+
 const LS_ID_TOKEN      = "pb_id_token";
 const LS_REFRESH_TOKEN = "pb_refresh_token";
-const LS_VERIFIER      = "pb_code_verifier";   // temp; cleared after exchange
+const LS_VERIFIER      = "pb_code_verifier";
+const LS_TEAMMATE      = "pb_teammate";
 
 function saveTokens(id_token, refresh_token) {
-  // Never log these.
   localStorage.setItem(LS_ID_TOKEN, id_token);
   if (refresh_token) {
     localStorage.setItem(LS_REFRESH_TOKEN, refresh_token);
@@ -56,13 +55,33 @@ function clearTokens() {
   localStorage.removeItem(LS_VERIFIER);
 }
 
+// ── Teammate helpers ──────────────────────────────────────────────────────────
+
+/**
+ * Return the saved TEAMMATES entry, defaulting to Zip if nothing is saved
+ * or the saved id no longer matches any entry.
+ */
+function getTeammate() {
+  const saved = localStorage.getItem(LS_TEAMMATE);
+  const found = saved && TEAMMATES.find((t) => t.id === saved);
+  return found || TEAMMATES[0]; // Zip is index 0
+}
+
+function saveTeammate(id) {
+  localStorage.setItem(LS_TEAMMATE, id);
+}
+
+function hasTeammate() {
+  return Boolean(localStorage.getItem(LS_TEAMMATE));
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+
 const REDIRECT_URI = window.location.origin + "/";
 
 async function startSignIn() {
-  const verifier   = generateCodeVerifier();
-  const challenge  = await computeCodeChallenge(verifier);
-
-  // Persist the verifier so we can send it on the callback.
+  const verifier  = generateCodeVerifier();
+  const challenge = await computeCodeChallenge(verifier);
   sessionStorage.setItem(LS_VERIFIER, verifier);
 
   const params = new URLSearchParams({
@@ -81,10 +100,7 @@ async function startSignIn() {
 async function handleCallback(code) {
   const verifier = sessionStorage.getItem(LS_VERIFIER);
   sessionStorage.removeItem(LS_VERIFIER);
-
-  if (!verifier) {
-    return false;
-  }
+  if (!verifier) return false;
 
   const body = new URLSearchParams({
     grant_type:    "authorization_code",
@@ -103,10 +119,7 @@ async function handleCallback(code) {
     if (!res.ok) return false;
     const data = await res.json();
     saveTokens(data.id_token, data.refresh_token);
-
-    // Remove ?code=… from the address bar without a page reload.
-    const clean = window.location.pathname;
-    history.replaceState(null, "", clean);
+    history.replaceState(null, "", window.location.pathname);
     return true;
   } catch {
     return false;
@@ -131,7 +144,6 @@ async function refreshTokens() {
     });
     if (!res.ok) return false;
     const data = await res.json();
-    // Cognito only returns id_token and access_token on refresh; refresh_token unchanged.
     saveTokens(data.id_token, null);
     return true;
   } catch {
@@ -142,11 +154,13 @@ async function refreshTokens() {
 function signOut() {
   clearTokens();
   const params = new URLSearchParams({
-    client_id:   CLIENT_ID,
-    logout_uri:  REDIRECT_URI,
+    client_id:  CLIENT_ID,
+    logout_uri: REDIRECT_URI,
   });
   window.location.href = COGNITO_DOMAIN + "/logout?" + params.toString();
 }
+
+// ── API ───────────────────────────────────────────────────────────────────────
 
 async function apiFetch(path, options = {}) {
   const makeRequest = (token) => {
@@ -179,7 +193,9 @@ async function apiFetch(path, options = {}) {
   return res;
 }
 
-const SCREEN_IDS = ["setup", "today", "week", "add", "overdue"];
+// ── Screen routing ────────────────────────────────────────────────────────────
+
+const SCREEN_IDS = ["buddy-picker", "setup", "today", "week", "add", "overdue"];
 
 function showScreen(name) {
   for (const id of SCREEN_IDS) {
@@ -187,15 +203,120 @@ function showScreen(name) {
     if (el) el.hidden = (id !== name);
   }
 
+  // Nav highlight (picker and setup don't have nav tabs)
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.screen === name);
   });
 
-  if      (name === "today")   renderToday();
-  else if (name === "week")    renderWeek();
-  else if (name === "overdue") renderOverdue();
-  else if (name === "add")     prepareAddForm();
+  if      (name === "today")        renderToday();
+  else if (name === "week")         renderWeek();
+  else if (name === "overdue")      renderOverdue();
+  else if (name === "add")          prepareAddForm();
+  else if (name === "buddy-picker") renderBuddyPicker();
 }
+
+// ── Buddy picker screen ───────────────────────────────────────────────────────
+
+// Tracks which teammate id is currently highlighted in the picker.
+let pickerSelectedId = null;
+
+function renderBuddyPicker(afterPickGoTo) {
+  // afterPickGoTo defaults to "today"
+  const goTo = afterPickGoTo || "today";
+
+  const grid    = document.getElementById("buddy-grid");
+  const preview = document.getElementById("buddy-preview");
+  const btn     = document.getElementById("btn-pick-confirm");
+
+  grid.textContent    = "";
+  preview.textContent = "";
+
+  pickerSelectedId = getTeammate().id;
+
+  function buildCell(mate) {
+    const cell = document.createElement("div");
+    cell.className = "buddy-cell";
+    if (mate.id === pickerSelectedId) cell.classList.add("selected");
+
+    // SVG buddy — safe because buddySvg() builds from TEAMMATES constants only
+    cell.innerHTML = buddySvg(mate, "ready", 72);
+
+    const name = document.createElement("div");
+    name.className = "buddy-cell-name";
+    name.textContent = mate.name;
+    cell.appendChild(name);
+
+    const role = document.createElement("div");
+    role.className = "buddy-cell-role";
+    role.textContent = mate.role;
+    cell.appendChild(role);
+
+    cell.addEventListener("click", () => {
+      pickerSelectedId = mate.id;
+      // Update selected border on all cells
+      grid.querySelectorAll(".buddy-cell").forEach((c) => c.classList.remove("selected"));
+      cell.classList.add("selected");
+      // Refresh preview
+      buildPreview(mate);
+      // Update button label
+      btn.textContent = "Start with " + mate.name;
+    });
+
+    return cell;
+  }
+
+  function buildPreview(mate) {
+    preview.textContent = "";
+
+    const line = document.createElement("p");
+    line.className = "buddy-preview-line";
+    // Use a typographic quote to avoid innerHTML; the line comes from TEAMMATES constants
+    line.textContent = "\u201C" + mate.line + "\u201D";
+    preview.appendChild(line);
+
+    const moods = document.createElement("div");
+    moods.className = "buddy-moods";
+
+    [
+      { mood: "ready",  label: "Ready" },
+      { mood: "happy",  label: "GOAL!" },
+      { mood: "sleepy", label: "Rest day" },
+    ].forEach(({ mood, label }) => {
+      const item = document.createElement("div");
+      item.className = "buddy-mood-item";
+
+      // buddySvg() output is static SVG from constants — safe to inject
+      item.innerHTML = buddySvg(mate, mood, 60);
+
+      const lbl = document.createElement("div");
+      lbl.className = "buddy-mood-label";
+      lbl.textContent = label;
+      item.appendChild(lbl);
+
+      moods.appendChild(item);
+    });
+
+    preview.appendChild(moods);
+  }
+
+  TEAMMATES.forEach((mate) => grid.appendChild(buildCell(mate)));
+  buildPreview(getTeammate());
+
+  const current = getTeammate();
+  btn.textContent = "Start with " + current.name;
+
+  // Wire confirm button (replace any old listener by cloning)
+  const freshBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(freshBtn, btn);
+  freshBtn.id = "btn-pick-confirm";
+
+  freshBtn.addEventListener("click", () => {
+    saveTeammate(pickerSelectedId);
+    showScreen(goTo);
+  });
+}
+
+// ── Today screen ──────────────────────────────────────────────────────────────
 
 async function renderToday() {
   const container = document.getElementById("today-content");
@@ -210,26 +331,115 @@ async function renderToday() {
       return;
     }
 
-    const heading = document.getElementById("today-heading");
-    heading.textContent = "Today's Lineup · " + formatDate(data.date);
+    // Update the matchday label with today's date
+    const matchdayLabel = document.getElementById("today-matchday-label");
+    if (matchdayLabel && data.date) {
+      matchdayLabel.textContent = formatDate(data.date).toUpperCase() + " · MATCHDAY";
+    }
 
     container.textContent = "";
 
-    if (!data.blocks || data.blocks.length === 0) {
-      container.appendChild(emptyState("No Drills Today. Rest Up!"));
+    const blocks      = data.blocks || [];
+    const totalBlocks = blocks.length;
+    const doneBlocks  = blocks.filter((b) => b.status === "done").length;
+    const leftBlocks  = totalBlocks - doneBlocks;
+
+    const mate = getTeammate();
+
+    // Determine hero mood
+    let heroMood;
+    if (totalBlocks === 0) {
+      heroMood = "sleepy";
+    } else if (doneBlocks === totalBlocks) {
+      heroMood = "happy";
+    } else {
+      heroMood = "ready";
+    }
+
+    // Hero card
+    container.appendChild(buildHeroCard(mate, heroMood, leftBlocks, doneBlocks, totalBlocks));
+
+    if (totalBlocks === 0) {
+      container.appendChild(emptyState("No drills today — rest up!"));
       return;
     }
 
-    for (const block of data.blocks) {
+    for (const block of blocks) {
       container.appendChild(buildBlockCard(block, true));
     }
-  } catch (err) {
+  } catch {
     showError(container, "Could not load today's plan. Please try again.");
   }
 }
 
-function buildBlockCard(block, tappable) {
+/**
+ * Build the hero card with buddy, speech bubble, and match progress bar.
+ * All user-generated text uses textContent. Only the buddy SVG uses innerHTML
+ * (safe: buddySvg() is built from TEAMMATES constants).
+ */
+function buildHeroCard(mate, mood, leftBlocks, doneBlocks, totalBlocks) {
+  const card = document.createElement("div");
+  card.className = "hero-card";
 
+  // Buddy (tappable — opens the picker)
+  const buddyWrap = document.createElement("div");
+  buddyWrap.className = "hero-buddy";
+  buddyWrap.setAttribute("aria-label", "Change teammate");
+  buddyWrap.setAttribute("role", "button");
+  buddyWrap.setAttribute("tabindex", "0");
+  buddyWrap.innerHTML = buddySvg(mate, mood, 104);
+  buddyWrap.id = "hero-buddy-el";
+  buddyWrap.addEventListener("click", () => showScreen("buddy-picker"));
+
+  card.appendChild(buddyWrap);
+
+  // Right column
+  const right = document.createElement("div");
+  right.className = "hero-right";
+
+  // Speech bubble
+  const bubble = document.createElement("div");
+  bubble.className = "speech-bubble";
+  if (totalBlocks === 0) {
+    bubble.textContent = "Rest day. See you on the pitch tomorrow!";
+  } else if (doneBlocks === totalBlocks) {
+    bubble.textContent = "Full time — all drills done. Nice work!";
+  } else if (leftBlocks === 1) {
+    bubble.textContent = "One drill left. Finish strong!";
+  } else {
+    bubble.textContent = leftBlocks + " drills to go. Let's get to work!";
+  }
+  right.appendChild(bubble);
+
+  // Progress
+  const progressWrap = document.createElement("div");
+
+  const progressLabel = document.createElement("div");
+  progressLabel.className = "progress-label";
+  progressLabel.textContent = "Match progress";
+  progressWrap.appendChild(progressLabel);
+
+  const track = document.createElement("div");
+  track.className = "progress-track";
+
+  const fill = document.createElement("div");
+  fill.className = "progress-fill";
+  const pct = totalBlocks > 0 ? Math.round((doneBlocks / totalBlocks) * 100) : 0;
+  fill.style.width = pct + "%";
+  track.appendChild(fill);
+  progressWrap.appendChild(track);
+
+  right.appendChild(progressWrap);
+  card.appendChild(right);
+
+  return card;
+}
+
+/**
+ * Build a task card for Today (tappable=true) or Week (tappable=false).
+ * Task titles and notes use textContent — never innerHTML.
+ */
+function buildBlockCard(block, tappable) {
   const card = document.createElement("div");
   card.className = "block-card";
 
@@ -242,48 +452,73 @@ function buildBlockCard(block, tappable) {
   const isDone = block.status === "done";
   if (isDone) card.classList.add("done");
 
-  const title = document.createElement("p");
+  // Minutes column
+  const mins = document.createElement("div");
+  mins.className = "card-mins";
+
+  const minsNum = document.createElement("div");
+  minsNum.className = "card-mins-number";
+  minsNum.textContent = block.minutes_today || "—";
+  mins.appendChild(minsNum);
+
+  const minsLbl = document.createElement("div");
+  minsLbl.className = "card-mins-label";
+  minsLbl.textContent = "MIN";
+  mins.appendChild(minsLbl);
+
+  card.appendChild(mins);
+
+  // Body
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  const title = document.createElement("div");
   title.className = "card-title";
   title.textContent = block.title || "(untitled)";
-  card.appendChild(title);
+  body.appendChild(title);
 
-  const meta = document.createElement("div");
-  meta.className = "card-meta";
-
-  if (block.minutes_today) {
-    const chip = document.createElement("span");
-    chip.className = "card-chip";
-    chip.textContent = block.minutes_today + " min today";
-    meta.appendChild(chip);
+  if (block.note) {
+    const note = document.createElement("div");
+    note.className = "card-note";
+    note.textContent = block.note;
+    body.appendChild(note);
   }
 
   if (block.due_date) {
-    const chip = document.createElement("span");
-    chip.className = "card-chip";
-    if (urgency === "overdue") chip.classList.add("chip-overdue");
-    else if (urgency === "today") chip.classList.add("chip-today");
-    else if (urgency === "tomorrow") chip.classList.add("chip-tomorrow");
-    chip.textContent = urgency === "overdue"
-      ? "Overdue · " + formatDate(block.due_date)
-      : "Due " + formatDate(block.due_date);
-    meta.appendChild(chip);
-  }
-
-  card.appendChild(meta);
-
-  if (block.note) {
-    const note = document.createElement("p");
-    note.className = "card-note";
-    note.textContent = block.note;
-    card.appendChild(note);
+    const due = document.createElement("div");
+    due.className = "card-due";
+    if (urgency === "overdue") {
+      due.classList.add("due-overdue");
+      due.textContent = "Overdue · " + formatDate(block.due_date);
+    } else if (urgency === "today") {
+      due.classList.add("due-today");
+      due.textContent = "Due today · " + formatDate(block.due_date);
+    } else if (urgency === "tomorrow") {
+      due.classList.add("due-tomorrow");
+      due.textContent = "Due tomorrow · " + formatDate(block.due_date);
+    } else {
+      due.textContent = "Due " + formatDate(block.due_date);
+    }
+    body.appendChild(due);
   }
 
   if (isDone) {
-    const badge = document.createElement("p");
-    badge.className = "card-done-badge";
-    badge.textContent = "✓ Done";
-    card.appendChild(badge);
+    const doneText = document.createElement("div");
+    doneText.className = "card-done-text";
+    doneText.textContent = "✓ Done";
+    body.appendChild(doneText);
   }
+
+  card.appendChild(body);
+
+  // Check circle
+  const circle = document.createElement("div");
+  circle.className = "card-check";
+  if (isDone) {
+    circle.classList.add("checked");
+    circle.textContent = "✓";
+  }
+  card.appendChild(circle);
 
   // Tap to check off (only on undone tasks on the Today screen)
   if (tappable && !isDone) {
@@ -293,14 +528,10 @@ function buildBlockCard(block, tappable) {
   return card;
 }
 
-/**
- * Handle a tap on a Today card:
- * - Decide whether "done" should be true (minutes_done + minutes_today >= est_minutes)
- * - If done AND due_date < today, open the late-reason modal first
- * - Otherwise call the API immediately
- */
+// ── Check-off logic ───────────────────────────────────────────────────────────
+
 async function handleCheckOff(block, cardEl) {
-  const today = todayString();
+  const today        = todayString();
   const minutesToday = block.minutes_today || 0;
   const minutesDone  = block.minutes_done  || 0;
   const estMinutes   = block.est_minutes   || 0;
@@ -321,8 +552,8 @@ async function submitCheckOff(block, done, lateReason, submittedAt, cardEl) {
     minutes: block.minutes_today || 0,
     done:    done,
   };
-  if (lateReason)  payload.late_reason   = lateReason;
-  if (submittedAt) payload.submitted_at  = submittedAt;
+  if (lateReason)  payload.late_reason  = lateReason;
+  if (submittedAt) payload.submitted_at = submittedAt;
 
   try {
     const res  = await apiFetch("/tasks/" + taskId, {
@@ -336,26 +567,51 @@ async function submitCheckOff(block, done, lateReason, submittedAt, cardEl) {
       return;
     }
 
-    // Show the soccer feedback toast before updating the card.
-    showToast(done ? "GOAL! ⚽" : "Nice Pass!");
+    showToast(done ? "GOAL! ⚽" : "Nice pass!");
 
-    // Update the card's visual state without a full re-render.
+    // Flash happy buddy on the hero card for 1.5 s, then revert
+    if (done) {
+      const heroEl = document.getElementById("hero-buddy-el");
+      if (heroEl) {
+        const mate = getTeammate();
+        heroEl.innerHTML = buddySvg(mate, "happy", 104);
+        setTimeout(() => {
+          if (heroEl) heroEl.innerHTML = buddySvg(mate, "ready", 104);
+        }, 1500);
+      }
+    }
+
+    // Update the card in-place
     if (done) {
       cardEl.classList.add("done");
       cardEl.classList.remove("urgency-overdue", "urgency-today", "urgency-tomorrow");
-      const badge = document.createElement("p");
-      badge.className = "card-done-badge";
-      badge.textContent = "✓ Done";
-      cardEl.appendChild(badge);
+
+      // Add done text to body
+      const body = cardEl.querySelector(".card-body");
+      if (body) {
+        const doneText = document.createElement("div");
+        doneText.className = "card-done-text";
+        doneText.textContent = "✓ Done";
+        body.appendChild(doneText);
+      }
+
+      // Check the circle
+      const circle = cardEl.querySelector(".card-check");
+      if (circle) {
+        circle.classList.add("checked");
+        circle.textContent = "✓";
+      }
     }
 
-    // Remove the click listener by cloning the node.
+    // Remove the click listener by cloning the node
     const clone = cardEl.cloneNode(true);
     cardEl.parentNode.replaceChild(clone, cardEl);
   } catch {
     alert("Could not save. Please try again.");
   }
 }
+
+// ── Week screen ───────────────────────────────────────────────────────────────
 
 async function renderWeek() {
   const container = document.getElementById("week-content");
@@ -373,7 +629,7 @@ async function renderWeek() {
     container.textContent = "";
 
     if (!data.days || data.days.length === 0) {
-      container.appendChild(emptyState("No Fixtures Yet.\nCheck back after tonight's planning run."));
+      container.appendChild(emptyState("No fixtures yet. Check back after tonight's planning run."));
       return;
     }
 
@@ -388,7 +644,7 @@ async function renderWeek() {
 
       if (!day.blocks || day.blocks.length === 0) {
         const none = document.createElement("p");
-        none.style.cssText = "color:var(--color-muted);font-size:0.875rem;padding:0 2px 8px";
+        none.style.cssText = "color:var(--text-label);font-size:0.875rem;padding:0 2px 8px";
         none.textContent = "Nothing scheduled";
         section.appendChild(none);
       } else {
@@ -404,8 +660,9 @@ async function renderWeek() {
   }
 }
 
+// ── Add screen ────────────────────────────────────────────────────────────────
+
 function prepareAddForm() {
-  // Reset the form each time the screen is opened.
   const fields = ["add-title", "add-date", "add-time", "add-minutes", "add-category"];
   for (const id of fields) {
     const el = document.getElementById(id);
@@ -420,15 +677,16 @@ async function submitAddItem() {
   hideMsg("add-warnings");
   hideMsg("add-error");
 
-  const title        = document.getElementById("add-title").value.trim();
-  const due_date     = document.getElementById("add-date").value;
-  const due_time     = document.getElementById("add-time").value || undefined;
-  const minutesRaw   = document.getElementById("add-minutes").value;
-  const category     = document.getElementById("add-category").value;
+  const title         = document.getElementById("add-title").value.trim();
+  const due_date      = document.getElementById("add-date").value;
+  const due_time      = document.getElementById("add-time").value || undefined;
+  const minutesRaw    = document.getElementById("add-minutes").value;
+  const category      = document.getElementById("add-category").value;
   const hard_deadline = document.getElementById("add-hard-deadline").checked;
 
-  if (!title) { showMsgText("add-error", "Title is required."); return; }
+  if (!title)    { showMsgText("add-error", "Title is required."); return; }
   if (!due_date) { showMsgText("add-error", "Due date is required."); return; }
+
   const est_minutes = parseInt(minutesRaw, 10);
   if (!minutesRaw || isNaN(est_minutes) || est_minutes <= 0) {
     showMsgText("add-error", "Estimated minutes must be a positive number.");
@@ -456,7 +714,6 @@ async function submitAddItem() {
 
     if (data.warnings && data.warnings.length > 0) {
       showMsgText("add-warnings", "Heads up:\n" + data.warnings.join("\n"));
-      // Give the user a moment to read the warning, then navigate.
       await sleep(2200);
     }
 
@@ -467,6 +724,8 @@ async function submitAddItem() {
     btn.disabled = false;
   }
 }
+
+// ── Overdue / Extra Time screen ───────────────────────────────────────────────
 
 async function renderOverdue() {
   const container = document.getElementById("overdue-content");
@@ -484,7 +743,7 @@ async function renderOverdue() {
     container.textContent = "";
 
     if (!data.tasks || data.tasks.length === 0) {
-      container.appendChild(emptyState("No extra time needed. Nice work!"));
+      container.appendChild(emptyState("No extra time needed — nice work!"));
       return;
     }
 
@@ -500,8 +759,8 @@ async function renderOverdue() {
       const meta = document.createElement("p");
       meta.className = "overdue-item-meta";
       const parts = [];
-      if (task.due_date) parts.push("Due " + formatDate(task.due_date));
-      if (task.category) parts.push(capitalize(task.category));
+      if (task.due_date)    parts.push("Due " + formatDate(task.due_date));
+      if (task.category)    parts.push(capitalize(task.category));
       if (task.est_minutes) parts.push(task.est_minutes + " min estimated");
       meta.textContent = parts.join(" · ");
       item.appendChild(meta);
@@ -512,6 +771,8 @@ async function renderOverdue() {
     showError(container, "Could not load overdue tasks. Please try again.");
   }
 }
+
+// ── Setup screen ──────────────────────────────────────────────────────────────
 
 async function submitSetup() {
   hideMsg("setup-error");
@@ -537,7 +798,6 @@ async function submitSetup() {
       body:   JSON.stringify({
         privacy_accepted: true,
         schoology_link:   link,
-        // Never log the link; it goes straight to the API.
       }),
     });
     const data = await res.json();
@@ -547,15 +807,17 @@ async function submitSetup() {
       return;
     }
 
-    showScreen("today");
+    // After setup, always show the teammate picker before Today
+    showScreen("buddy-picker");
   } catch {
     showMsgText("setup-error", "Setup failed. Please try again.");
   } finally {
     btn.disabled = false;
-    // Clear the field so the link isn't sitting in the DOM.
     document.getElementById("inp-schoology").value = "";
   }
 }
+
+// ── Late-reason modal ─────────────────────────────────────────────────────────
 
 function openLateModal(block, willBeDone, cardEl) {
   const overlay   = document.getElementById("modal-overlay");
@@ -564,13 +826,12 @@ function openLateModal(block, willBeDone, cardEl) {
   const dateInput = document.getElementById("submitted-date-input");
   const errorEl   = document.getElementById("modal-error");
 
-  select.value      = "";
-  dateInput.value   = "";
-  dateGroup.hidden  = true;
+  select.value     = "";
+  dateInput.value  = "";
+  dateGroup.hidden = true;
   hideEl(errorEl);
   overlay.hidden = false;
 
-  // Show/hide the submitted-date field when "already submitted" is chosen.
   select.onchange = () => {
     dateGroup.hidden = select.value !== "already submitted";
   };
@@ -602,15 +863,16 @@ function openLateModal(block, willBeDone, cardEl) {
   };
 }
 
-async function boot() {
-  const loadingEl  = document.getElementById("screen-loading");
-  const signinEl   = document.getElementById("screen-signin");
-  const appEl      = document.getElementById("app");
+// ── Boot ──────────────────────────────────────────────────────────────────────
 
-  // Check for auth callback
+async function boot() {
+  const loadingEl = document.getElementById("screen-loading");
+  const signinEl  = document.getElementById("screen-signin");
+  const appEl     = document.getElementById("app");
+
+  // Handle OAuth callback
   const params = new URLSearchParams(window.location.search);
   const code   = params.get("code");
-
   if (code) {
     const ok = await handleCallback(code);
     if (!ok) {
@@ -630,19 +892,22 @@ async function boot() {
 
   // Fetch profile to decide first screen
   try {
-    const res  = await apiFetch("/me");
+    const res = await apiFetch("/me");
     if (!res.ok) {
       loadingEl.hidden = true;
       signinEl.hidden  = false;
       return;
     }
-    const profile = await res.json();
 
+    const profile = await res.json();
     loadingEl.hidden = true;
     appEl.hidden     = false;
 
     if (!profile.privacy_accepted || !profile.schoology_connected) {
       showScreen("setup");
+    } else if (!hasTeammate()) {
+      // First time after setup: show the picker, then go to today
+      showScreen("buddy-picker");
     } else {
       showScreen("today");
     }
@@ -652,12 +917,13 @@ async function boot() {
   }
 }
 
-// Wire up static event listeners once the DOM is ready.
+// ── DOMContentLoaded wiring ───────────────────────────────────────────────────
+
 document.addEventListener("DOMContentLoaded", () => {
-  const mascotTpl = document.getElementById("mascot-template");
-  const mascotSlot = document.getElementById("signin-mascot-slot");
-  if (mascotTpl && mascotSlot) {
-    mascotSlot.appendChild(mascotTpl.content.cloneNode(true));
+  // Sign-in screen buddy
+  const signinSlot = document.getElementById("signin-mascot-slot");
+  if (signinSlot) {
+    signinSlot.innerHTML = buddySvg(getTeammate(), "ready", 96);
   }
 
   document.getElementById("btn-signin").addEventListener("click", startSignIn);
@@ -668,7 +934,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-setup-submit").addEventListener("click", submitSetup);
-
   document.getElementById("btn-add-submit").addEventListener("click", submitAddItem);
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -677,6 +942,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   boot();
 });
+
+// ── Utility helpers ───────────────────────────────────────────────────────────
 
 function todayString() {
   const d = new Date();
@@ -695,24 +962,18 @@ function tomorrowString() {
   return `${y}-${m}-${day}`;
 }
 
-/**
- * Classify urgency from a due_date string (YYYY-MM-DD) and task status.
- * Returns "overdue" | "today" | "tomorrow" | null.
- */
 function getUrgency(due_date, status) {
   if (!due_date || status === "done") return null;
   const today    = todayString();
   const tomorrow = tomorrowString();
-  if (due_date < today)    return "overdue";
-  if (due_date === today)  return "today";
+  if (due_date < today)      return "overdue";
+  if (due_date === today)    return "today";
   if (due_date === tomorrow) return "tomorrow";
   return null;
 }
 
-/** Format YYYY-MM-DD as a readable string like "Mon, Jun 2". */
 function formatDate(dateStr) {
   if (!dateStr) return "";
-  // Parse as local date to avoid UTC offset shifting the day.
   const [y, m, d] = dateStr.split("-").map(Number);
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -727,14 +988,16 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Build an empty-state element with the sleepy buddy and a message.
+ * message is a plain string set via textContent.
+ */
 function emptyState(message) {
   const div = document.createElement("div");
   div.className = "empty-state";
 
-  const tpl = document.getElementById("mascot-template");
-  if (tpl) {
-    div.appendChild(tpl.content.cloneNode(true));
-  }
+  // Sleepy buddy — buddySvg() output is static SVG from constants
+  div.innerHTML = buddySvg(getTeammate(), "sleepy", 80);
 
   const p = document.createElement("p");
   p.textContent = message;

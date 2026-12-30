@@ -4,48 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Playbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
+  <!-- Loading splash -->
   <div id="screen-loading" class="full-screen-center">
     <p class="loading-text">Loading…</p>
   </div>
 
-  <template id="mascot-template">
-    <svg class="mascot" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"
-         aria-hidden="true" focusable="false">
-     
-      <circle cx="50" cy="50" r="44" fill="#f1f5f9" stroke="#334155" stroke-width="2.5"/>
- 
-      <polygon points="50,32 61,40 57,53 43,53 39,40"
-               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
-
-      <polygon points="24,30 35,28 39,40 28,46 20,38"
-               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
-  
-      <polygon points="76,30 65,28 61,40 72,46 80,38"
-               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
-     
-      <polygon points="22,62 32,56 43,62 40,74 28,74"
-               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
-     
-      <polygon points="78,62 68,56 57,62 60,74 72,74"
-               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
-    
-      <ellipse cx="41" cy="42" rx="4" ry="4.5" fill="#f1f5f9"/>
-      <circle  cx="42" cy="43" r="2.2" fill="#1e293b"/>
-      <ellipse cx="59" cy="42" rx="4" ry="4.5" fill="#f1f5f9"/>
-      <circle  cx="60" cy="43" r="2.2" fill="#1e293b"/>
- 
-      <path d="M 40 58 Q 50 66 60 58" fill="none" stroke="#1e293b" stroke-width="2.5"
-            stroke-linecap="round"/>
-   
-      <ellipse cx="36" cy="54" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.5"/>
-      <ellipse cx="64" cy="54" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.5"/>
-    </svg>
-  </template>
-
+  <!-- Sign-in -->
   <div id="screen-signin" class="full-screen-center" hidden>
     <div class="signin-card">
       <div id="signin-mascot-slot"></div>
@@ -55,11 +29,27 @@
     </div>
   </div>
 
+  <!-- App shell (shown after sign-in) -->
   <div id="app" hidden>
 
+    <!-- Teammate picker (shown once after setup, or on demand) -->
+    <section id="screen-buddy-picker" class="screen" hidden>
+      <header class="screen-header">
+        <div class="screen-header-label">PLAYBOOK</div>
+        <h2 class="screen-title">Pick Your Teammate</h2>
+      </header>
+      <div class="screen-body picker-body">
+        <div id="buddy-grid" class="buddy-grid"></div>
+        <div id="buddy-preview" class="buddy-preview"></div>
+        <button id="btn-pick-confirm" class="btn btn-lime btn-full">Start</button>
+      </div>
+    </section>
+
+    <!-- Setup -->
     <section id="screen-setup" class="screen" hidden>
       <header class="screen-header">
-        <h2>Welcome to Playbook</h2>
+        <div class="screen-header-label">PLAYBOOK</div>
+        <h2 class="screen-title">Setup</h2>
       </header>
       <div class="screen-body">
         <div class="privacy-notice">
@@ -84,13 +74,17 @@
           <p class="field-hint">Paste the link from Schoology → Calendar → Subscribe. It must start with https://.</p>
         </div>
         <p id="setup-error" class="error-msg" hidden></p>
-        <button id="btn-setup-submit" class="btn btn-primary btn-full">Save and continue</button>
+        <button id="btn-setup-submit" class="btn btn-lime btn-full">Save and continue</button>
       </div>
     </section>
 
+    <!-- Today -->
     <section id="screen-today" class="screen" hidden>
       <header class="screen-header">
-        <h2 id="today-heading">Today's Lineup</h2>
+        <div>
+          <div id="today-matchday-label" class="screen-header-label">MATCHDAY</div>
+          <h2 class="screen-title">TODAY'S LINEUP</h2>
+        </div>
         <button id="btn-signout" class="btn-link">Sign out</button>
       </header>
       <div id="today-content" class="screen-body">
@@ -98,9 +92,13 @@
       </div>
     </section>
 
+    <!-- Week / Fixtures -->
     <section id="screen-week" class="screen" hidden>
       <header class="screen-header">
-        <h2>This Week's Fixtures</h2>
+        <div>
+          <div class="screen-header-label">SCHEDULE</div>
+          <h2 class="screen-title">THIS WEEK'S FIXTURES</h2>
+        </div>
         <button id="btn-signout-week" class="btn-link">Sign out</button>
       </header>
       <div id="week-content" class="screen-body">
@@ -108,9 +106,13 @@
       </div>
     </section>
 
+    <!-- Add item -->
     <section id="screen-add" class="screen" hidden>
       <header class="screen-header">
-        <h2>Add item</h2>
+        <div>
+          <div class="screen-header-label">NEW TASK</div>
+          <h2 class="screen-title">ADD ITEM</h2>
+        </div>
       </header>
       <div class="screen-body">
         <div class="form-group">
@@ -144,13 +146,17 @@
         </label>
         <p id="add-warnings" class="warning-msg" hidden></p>
         <p id="add-error" class="error-msg" hidden></p>
-        <button id="btn-add-submit" class="btn btn-primary btn-full">Save item</button>
+        <button id="btn-add-submit" class="btn btn-lime btn-full">Save item</button>
       </div>
     </section>
 
+    <!-- Extra Time / Overdue -->
     <section id="screen-overdue" class="screen" hidden>
       <header class="screen-header">
-        <h2>Extra Time</h2>
+        <div>
+          <div class="screen-header-label">CATCH UP</div>
+          <h2 class="screen-title">EXTRA TIME</h2>
+        </div>
         <button id="btn-signout-overdue" class="btn-link">Sign out</button>
       </header>
       <div id="overdue-content" class="screen-body">
@@ -158,6 +164,7 @@
       </div>
     </section>
 
+    <!-- Late-reason modal -->
     <div id="modal-overlay" class="modal-overlay" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <h3 id="modal-title">Why was this late?</h3>
@@ -182,11 +189,12 @@
         <p id="modal-error" class="error-msg" hidden></p>
         <div class="modal-actions">
           <button id="btn-modal-cancel" class="btn btn-secondary">Cancel</button>
-          <button id="btn-modal-confirm" class="btn btn-primary">Confirm</button>
+          <button id="btn-modal-confirm" class="btn btn-lime">Confirm</button>
         </div>
       </div>
     </div>
 
+    <!-- Bottom nav -->
     <nav id="bottom-nav" class="bottom-nav">
       <button class="nav-btn" data-screen="today">
         <span class="nav-icon">📅</span>
@@ -209,6 +217,7 @@
   </div><!-- /#app -->
 
   <script src="config.js"></script>
+  <script src="buddy.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
