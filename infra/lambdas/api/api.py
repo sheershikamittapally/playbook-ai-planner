@@ -16,6 +16,8 @@ TASKS_TABLE     = os.environ["TASKS_TABLE"]
 PLANS_TABLE     = os.environ["PLANS_TABLE"]
 PROFILE_TABLE   = os.environ["PROFILE_TABLE"]
 FEED_PARAM_NAME = os.environ["FEED_PARAM_NAME"]
+ALLOWED_ORIGINS = os.environ["ALLOWED_ORIGINS"].split(",")
+_origin = ALLOWED_ORIGINS[0]
 
 EASTERN = ZoneInfo("America/New_York")
 
@@ -52,7 +54,7 @@ class _DecimalEncoder(json.JSONEncoder):
 def response(status, body):
     return {
         "statusCode": status,
-        "headers": {"Access-Control-Allow-Origin": "http://localhost:3000"},
+        "headers": {"Access-Control-Allow-Origin": _origin, "Vary": "Origin"},
         "body": json.dumps(body, cls=_DecimalEncoder),
     }
 
@@ -366,6 +368,10 @@ def post_setup(user_id, claims, body):
 
 # Entry point: extract user_id, dispatch to the right route function.
 def lambda_handler(event, context):
+    global _origin
+    req_headers = event.get("headers") or {}
+    req_origin = req_headers.get("origin") or req_headers.get("Origin")
+    _origin = req_origin if req_origin in ALLOWED_ORIGINS else ALLOWED_ORIGINS[0]
     claims  = event["requestContext"]["authorizer"]["claims"]
     user_id = claims["sub"]
 

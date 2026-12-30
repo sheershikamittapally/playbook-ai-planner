@@ -22,6 +22,10 @@ from aws_cdk import (
     aws_cognito as cognito,
     aws_secretsmanager as secretsmanager,
     aws_apigateway as apigw,
+    aws_s3 as s3,
+    aws_cloudfront as cloudfront,
+    aws_cloudfront_origins as origins,
+    aws_s3_deployment as s3deploy,
 )
 from constructs import Construct
 
@@ -161,6 +165,38 @@ class InfraStack(Stack):
         )
         sync_alarm.add_alarm_action(cw_actions.SnsAction(alerts_topic))
 
+        # Front-end hosting: private bucket, served only through CloudFront
+        site_bucket = s3.Bucket(
+            self, "SiteBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+
+        distribution = cloudfront.Distribution(
+            self, "SiteDistribution",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            ),
+            default_root_object="index.html",
+            price_class=cloudfront.PriceClass.PRICE_CLASS_100,
+        )
+
+        site_url = f"https://{distribution.distribution_domain_name}"
+
+        s3deploy.BucketDeployment(
+            self, "DeployFrontend",
+            sources=[s3deploy.Source.asset("../frontend")],
+            destination_bucket=site_bucket,
+            distribution=distribution,
+            distribution_paths=["/*"],
+        )
+
+        CfnOutput(self, "SiteUrl", value=site_url)
+
         user_pool = cognito.UserPool(
             self, "UserPool",
             self_sign_up_enabled=False,
@@ -194,8 +230,8 @@ class InfraStack(Stack):
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
-                callback_urls=["http://localhost:3000/"],
-                logout_urls=["http://localhost:3000/"],
+                callback_urls=["http://localhost:3000/", f"{site_url}/"],
+                logout_urls=["http://localhost:3000/", f"{site_url}/"],
             ),
         )
         web_client.node.add_dependency(google_provider)
@@ -238,7 +274,8 @@ class InfraStack(Stack):
                         "TASKS_TABLE": tasks_table.table_name,
                         "PLANS_TABLE": plans_table.table_name,
                         "PROFILE_TABLE": user_profile_table.table_name,
-                        "FEED_PARAM_NAME": feed_url_param.parameter_name
+                        "FEED_PARAM_NAME": feed_url_param.parameter_name,
+                        "ALLOWED_ORIGINS": f"http://localhost:3000,{site_url}",
                     }
                 )
 
@@ -250,15 +287,15 @@ class InfraStack(Stack):
         api = apigw.RestApi(
             self, "PlaybookApi",
             default_cors_preflight_options=apigw.CorsOptions(
-                allow_origins=["http://localhost:3000"],
+                allow_origins=["http://localhost:3000", site_url],
                 allow_headers=["Authorization", "Content-Type"],
                 allow_methods=apigw.Cors.ALL_METHODS
             ),
             deploy_options=apigw.StageOptions(throttling_rate_limit=5, throttling_burst_limit=10)
         )
 
-        api.add_gateway_response("Default4xx", type=apigw.ResponseType.DEFAULT_4_XX, response_headers={"Access-Control-Allow-Origin": "'http://localhost:3000'"})
-        api.add_gateway_response("Default5xx", type=apigw.ResponseType.DEFAULT_5_XX, response_headers={"Access-Control-Allow-Origin": "'http://localhost:3000'"})
+        api.add_gateway_response("Default4xx", type=apigw.ResponseType.DEFAULT_4_XX, response_headers={"Access-Control-Allow-Origin": f"'{site_url}'"})
+        api.add_gateway_response("Default5xx", type=apigw.ResponseType.DEFAULT_5_XX, response_headers={"Access-Control-Allow-Origin": f"'{site_url}'"})
 
         authorizer = apigw.CognitoUserPoolsAuthorizer(
             self, "ApiAuthorizer",
