@@ -12,8 +12,43 @@
     <p class="loading-text">Loading…</p>
   </div>
 
+  <template id="mascot-template">
+    <svg class="mascot" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"
+         aria-hidden="true" focusable="false">
+     
+      <circle cx="50" cy="50" r="44" fill="#f1f5f9" stroke="#334155" stroke-width="2.5"/>
+ 
+      <polygon points="50,32 61,40 57,53 43,53 39,40"
+               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
+
+      <polygon points="24,30 35,28 39,40 28,46 20,38"
+               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
+  
+      <polygon points="76,30 65,28 61,40 72,46 80,38"
+               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
+     
+      <polygon points="22,62 32,56 43,62 40,74 28,74"
+               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
+     
+      <polygon points="78,62 68,56 57,62 60,74 72,74"
+               fill="#1e293b" stroke="#f1f5f9" stroke-width="1.5"/>
+    
+      <ellipse cx="41" cy="42" rx="4" ry="4.5" fill="#f1f5f9"/>
+      <circle  cx="42" cy="43" r="2.2" fill="#1e293b"/>
+      <ellipse cx="59" cy="42" rx="4" ry="4.5" fill="#f1f5f9"/>
+      <circle  cx="60" cy="43" r="2.2" fill="#1e293b"/>
+ 
+      <path d="M 40 58 Q 50 66 60 58" fill="none" stroke="#1e293b" stroke-width="2.5"
+            stroke-linecap="round"/>
+   
+      <ellipse cx="36" cy="54" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.5"/>
+      <ellipse cx="64" cy="54" rx="4.5" ry="2.5" fill="#fda4af" opacity="0.5"/>
+    </svg>
+  </template>
+
   <div id="screen-signin" class="full-screen-center" hidden>
     <div class="signin-card">
+      <div id="signin-mascot-slot"></div>
       <h1 class="app-title">Playbook</h1>
       <p class="app-tagline">Your personal study planner</p>
       <button id="btn-signin" class="btn btn-google">Sign in with Google</button>
@@ -55,7 +90,7 @@
 
     <section id="screen-today" class="screen" hidden>
       <header class="screen-header">
-        <h2 id="today-heading">Today</h2>
+        <h2 id="today-heading">Today's Lineup</h2>
         <button id="btn-signout" class="btn-link">Sign out</button>
       </header>
       <div id="today-content" class="screen-body">
@@ -65,7 +100,7 @@
 
     <section id="screen-week" class="screen" hidden>
       <header class="screen-header">
-        <h2>This week</h2>
+        <h2>This Week's Fixtures</h2>
         <button id="btn-signout-week" class="btn-link">Sign out</button>
       </header>
       <div id="week-content" class="screen-body">
@@ -115,7 +150,7 @@
 
     <section id="screen-overdue" class="screen" hidden>
       <header class="screen-header">
-        <h2>Older overdue</h2>
+        <h2>Extra Time</h2>
         <button id="btn-signout-overdue" class="btn-link">Sign out</button>
       </header>
       <div id="overdue-content" class="screen-body">
@@ -155,19 +190,19 @@
     <nav id="bottom-nav" class="bottom-nav">
       <button class="nav-btn" data-screen="today">
         <span class="nav-icon">📅</span>
-        <span class="nav-label">Today</span>
+        <span class="nav-label">Lineup</span>
       </button>
       <button class="nav-btn" data-screen="week">
         <span class="nav-icon">🗓</span>
-        <span class="nav-label">Week</span>
+        <span class="nav-label">Fixtures</span>
       </button>
       <button class="nav-btn nav-btn-add" data-screen="add">
         <span class="nav-icon">＋</span>
         <span class="nav-label">Add</span>
       </button>
       <button class="nav-btn" data-screen="overdue">
-        <span class="nav-icon">⚠️</span>
-        <span class="nav-label">Overdue</span>
+        <span class="nav-icon">⏱</span>
+        <span class="nav-label">Extra Time</span>
       </button>
     </nav>
 

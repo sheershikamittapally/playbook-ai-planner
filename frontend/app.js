@@ -211,12 +211,12 @@ async function renderToday() {
     }
 
     const heading = document.getElementById("today-heading");
-    heading.textContent = formatDate(data.date);
+    heading.textContent = "Today's Lineup · " + formatDate(data.date);
 
     container.textContent = "";
 
     if (!data.blocks || data.blocks.length === 0) {
-      container.appendChild(emptyState("No blocks scheduled for today.\nCheck back after the nightly plan runs."));
+      container.appendChild(emptyState("No Drills Today. Rest Up!"));
       return;
     }
 
@@ -336,6 +336,9 @@ async function submitCheckOff(block, done, lateReason, submittedAt, cardEl) {
       return;
     }
 
+    // Show the soccer feedback toast before updating the card.
+    showToast(done ? "GOAL! ⚽" : "Nice Pass!");
+
     // Update the card's visual state without a full re-render.
     if (done) {
       cardEl.classList.add("done");
@@ -370,7 +373,7 @@ async function renderWeek() {
     container.textContent = "";
 
     if (!data.days || data.days.length === 0) {
-      container.appendChild(emptyState("No plan for this week yet.\nCheck back after tonight's planning run."));
+      container.appendChild(emptyState("No Fixtures Yet.\nCheck back after tonight's planning run."));
       return;
     }
 
@@ -481,7 +484,7 @@ async function renderOverdue() {
     container.textContent = "";
 
     if (!data.tasks || data.tasks.length === 0) {
-      container.appendChild(emptyState("No older overdue tasks. Nice work!"));
+      container.appendChild(emptyState("No extra time needed. Nice work!"));
       return;
     }
 
@@ -651,6 +654,11 @@ async function boot() {
 
 // Wire up static event listeners once the DOM is ready.
 document.addEventListener("DOMContentLoaded", () => {
+  const mascotTpl = document.getElementById("mascot-template");
+  const mascotSlot = document.getElementById("signin-mascot-slot");
+  if (mascotTpl && mascotSlot) {
+    mascotSlot.appendChild(mascotTpl.content.cloneNode(true));
+  }
 
   document.getElementById("btn-signin").addEventListener("click", startSignIn);
 
@@ -722,10 +730,24 @@ function sleep(ms) {
 function emptyState(message) {
   const div = document.createElement("div");
   div.className = "empty-state";
+
+  const tpl = document.getElementById("mascot-template");
+  if (tpl) {
+    div.appendChild(tpl.content.cloneNode(true));
+  }
+
   const p = document.createElement("p");
   p.textContent = message;
   div.appendChild(p);
   return div;
+}
+
+function showToast(message) {
+  const toast = document.createElement("div");
+  toast.className = "pb-toast";
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  toast.addEventListener("animationend", () => toast.remove(), { once: true });
 }
 
 function showError(container, message) {
