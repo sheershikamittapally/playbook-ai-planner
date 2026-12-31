@@ -247,6 +247,7 @@ class InfraStack(Stack):
         )
 
         allowed_email=self.node.try_get_context("allowed_email")
+        reminder_email=self.node.try_get_context("reminder_email")
         allowlist_logs = logs.LogGroup(self, "AllowlistLogs", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY)
         
         allowlist_fn = _lambda.Function(
@@ -319,3 +320,49 @@ class InfraStack(Stack):
 
         setup = api.root.add_resource("setup")
         setup.add_method("POST", integration, **auth)
+
+        # ── Evening reminder Lambda ───────────────────────────────────────────
+        reminder_logs = logs.LogGroup(
+            self, "ReminderLogs",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        reminder_fn = _lambda.Function(
+            self, "ReminderFunction",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="reminder.lambda_handler",
+            code=_lambda.Code.from_asset("lambdas/reminder"),
+            timeout=Duration.seconds(10),
+            log_group=reminder_logs,
+            environment={
+                "TASKS_TABLE": tasks_table.table_name,
+                "USER_ID":     student_user_id,
+                "SENDER_EMAIL": reminder_email,
+                "TO_EMAIL":    allowed_email,
+                "SITE_URL":    site_url,
+            },
+        )
+
+        # DynamoDB: Query only (no read of other users' rows, no writes)
+        tasks_table.grant(reminder_fn, "dynamodb:Query")
+
+        # SES: SendEmail on the two verified identities only — no wildcard
+        reminder_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["ses:SendEmail"],
+            resources=[
+                f"arn:aws:ses:{self.region}:{self.account}:identity/{reminder_email}",
+                f"arn:aws:ses:{self.region}:{self.account}:identity/{allowed_email}",
+            ],
+        ))
+
+        # EventBridge Scheduler: 5:00 PM Eastern every day
+        # LambdaInvoke creates and manages its own execution role automatically
+        scheduler.Schedule(
+            self, "EveningReminderSchedule",
+            schedule=scheduler.ScheduleExpression.cron(
+                minute="0", hour="17", time_zone=TimeZone.AMERICA_NEW_YORK,
+            ),
+            target=scheduler_targets.LambdaInvoke(reminder_fn),
+            description="Evening reminder email at 5pm Eastern",
+        )
